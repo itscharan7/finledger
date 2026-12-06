@@ -3,12 +3,12 @@ spring:
     name: finledger
 
   datasource:
-    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finledger}
-    username: ${DB_USER:finledger_user}
-    password: ${DB_PASSWORD:finledger_pass}
-    hikari:
-      maximum-pool-size: 10
-      minimum-idle: 2
+  url: ${DB_URL:jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finledger}}
+  username: ${DB_USER:finledger_user}
+  password: ${DB_PASSWORD:finledger_pass}
+  hikari:
+    maximum-pool-size: 10
+    minimum-idle: 2
 
   jpa:
     hibernate:
