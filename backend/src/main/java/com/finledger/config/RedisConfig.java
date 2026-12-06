@@ -18,6 +18,9 @@ public class RedisConfig {
 
     @Value("${spring.data.redis.port}")
     private int redisPort;
+    
+    @Value("${spring.data.redis.password:}")
+    private String redisPassword;
 
     /**
      * RedissonClient powers the distributed locks used in TransactionService
@@ -25,11 +28,13 @@ public class RedisConfig {
      * touching the same account are serialized instead of racing.
      */
     @Bean(destroyMethod = "shutdown")
-    public RedissonClient redissonClient() {
-        Config config = new Config();
-        config.useSingleServer().setAddress("redis://" + redisHost + ":" + redisPort);
-        return Redisson.create(config);
-    }
+public RedissonClient redissonClient() {
+    Config config = new Config();
+    config.useSingleServer()
+            .setAddress("rediss://" + redisHost + ":" + redisPort)
+            .setPassword(redisPassword);
+    return Redisson.create(config);
+}
 
     /**
      * Plain RedisTemplate used for the lighter-weight idempotency-key
