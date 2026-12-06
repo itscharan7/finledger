@@ -1,0 +1,13 @@
+# Used by the Testcontainers-backed integration tests. Datasource/Kafka
+# properties are overridden at runtime by @DynamicPropertySource in the
+# test classes themselves (container ports are random) - this file just
+# disables noisy/irrelevant auto-configuration during tests.
+spring:
+  flyway:
+    enabled: true
+  jpa:
+    hibernate:
+      ddl-auto: validate
+  mail:
+    host: localhost
+    port: 1025

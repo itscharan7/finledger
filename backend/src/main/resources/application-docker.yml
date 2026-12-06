@@ -1,0 +1,21 @@
+# Activated with SPRING_PROFILES_ACTIVE=docker inside docker-compose.yml.
+# Overrides only the hostnames that differ between local dev and the
+# Docker Compose network, where services reach each other by service name.
+spring:
+  datasource:
+    url: jdbc:postgresql://postgres:5432/finledger
+  data:
+    redis:
+      host: redis
+  kafka:
+    # 29092, not 9092. The Kafka container advertises two listeners:
+    #   PLAINTEXT      on kafka:29092    -> for other containers (this app)
+    #   PLAINTEXT_HOST on localhost:9092 -> for the host machine only
+    # Connecting via kafka:9092 hits the PLAINTEXT_HOST listener, which then
+    # advertises "localhost:9092" back for all follow-up requests -
+    # "localhost" inside the app container means the app container itself,
+    # not Kafka, so every request after the first fails.
+    bootstrap-servers: kafka:29092
+  mail:
+    host: mailhog
+    port: 1025

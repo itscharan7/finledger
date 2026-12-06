@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: finledger
+
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:${DB_PORT:5432}/${DB_NAME:finledger}
+    username: ${DB_USER:finledger_user}
+    password: ${DB_PASSWORD:finledger_pass}
+    hikari:
+      maximum-pool-size: 10
+      minimum-idle: 2
+
+  jpa:
+    hibernate:
+      ddl-auto: validate   # schema is owned entirely by Flyway - Hibernate never auto-generates DDL
+    open-in-view: false     # avoids the classic "lazy load in the view layer" anti-pattern
+    properties:
+      hibernate:
+        format_sql: true
+        jdbc:
+          time_zone: UTC
+
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: finledger-group
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      acks: all   # wait for all in-sync replicas - correctness over raw throughput, matching the ledger's philosophy
+
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}   # default points at a local dev SMTP catcher (e.g. MailHog) - see README
+    properties:
+      mail:
+        smtp:
+          auth: false
+          starttls:
+            enable: false
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-message: always
+
+finledger:
+  jwt:
+    secret: ${JWT_SECRET:this-is-a-local-dev-only-secret-change-me-before-any-real-deployment-32bytes+}
+    expiration-ms: ${JWT_EXPIRATION_MS:86400000}   # 24 hours
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  health:
+    mail:
+      # Email is a side-effect (notification receipts), not core to whether
+      # the ledger/transaction engine itself is working - SMTP being
+      # unreachable (e.g. MailHog not started, or real SMTP creds not yet
+      # configured) should not flip the whole app's health status to DOWN.
+      enabled: false
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operationsSorter: method
+  api-docs:
+    path: /v3/api-docs
+
+logging:
+  level:
+    root: INFO
+    com.finledger: DEBUG
+    org.hibernate.SQL: WARN
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss} [%thread] %-5level %logger{36} - %msg%n"

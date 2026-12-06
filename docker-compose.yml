@@ -1,0 +1,102 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: finledger-postgres
+    environment:
+      POSTGRES_DB: finledger
+      POSTGRES_USER: finledger_user
+      POSTGRES_PASSWORD: finledger_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - finledger_pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U finledger_user -d finledger"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    container_name: finledger-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.6.0
+    container_name: finledger-zookeeper
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: finledger-kafka
+    depends_on:
+      - zookeeper
+    # If Kafka starts while Zookeeper still holds a stale broker session from a
+    # previous run, it exits with NodeExistsException. The stale session expires
+    # on its own after ~18s, so letting Docker retry makes the stack self-heal.
+    restart: on-failure
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT
+      # Containers use kafka:29092. Only the host machine uses localhost:9092.
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:29092,PLAINTEXT_HOST://0.0.0.0:9092
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 15
+
+  mailhog:
+    image: mailhog/mailhog:latest
+    container_name: finledger-mailhog
+    ports:
+      - "8025:8025" # web UI: http://localhost:8025
+      - "1025:1025" # SMTP
+
+  app:
+    build: ./backend
+    container_name: finledger-app
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      mailhog:
+        condition: service_started
+    ports:
+      - "8080:8080"
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      JWT_SECRET: "docker-compose-local-secret-change-before-any-real-deployment-please"
+
+  web:
+    build:
+      context: ./frontend
+      args:
+        # Baked in at build time. The browser (on your machine) calls the API, so localhost is correct.
+        VITE_API_BASE_URL: http://localhost:8080/api/v1
+    container_name: finledger-web
+    depends_on:
+      - app
+    ports:
+      - "3000:80"
+
+volumes:
+  finledger_pgdata:
